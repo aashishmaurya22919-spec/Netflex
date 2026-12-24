@@ -1,0 +1,102 @@
+name: Build & Release Netflex Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      status_api_url:
+        description: "Public /api/app/status JSON URL (Published app URL or GitHub Raw JSON)"
+        required: false
+        default: ""
+      release_tag:
+        description: "GitHub Release tag (e.g. v3.0.0)"
+        required: false
+        default: "v3.0.0"
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Set up Android SDK 34
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK components
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: "8.7"
+
+      - name: Install dependencies & build web bundle
+        run: |
+          npm ci || npm install
+          npm run build
+
+      - name: Restore release keystore from secret (if provided)
+        env:
+          KEYSTORE_B64: ${{ secrets.NETFLEX_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > android-src/netflex-release.jks
+            echo "Restored release keystore from GitHub Secret."
+          else
+            echo "Using repository android-src/netflex-release.jks if present (or generating one)."
+          fi
+
+      - name: Build, sign & verify Netflex v3.0.0 APK
+        env:
+          SKIP_WEB_BUILD: "1"
+          NETFLEX_STATUS_API_URL: ${{ github.event.inputs.status_api_url || vars.NETFLEX_STATUS_API_URL }}
+          NETFLEX_KS_PASS: ${{ secrets.NETFLEX_KS_PASS }}
+          NETFLEX_KEY_PASS: ${{ secrets.NETFLEX_KEY_PASS }}
+          GRADLE_OPTS: "-Xms256m -Xmx1536m -Djava.net.preferIPv4Stack=true"
+        run: |
+          GRADLE_BIN="$(which gradle)" bash android-src/build-apk.sh
+
+      - name: Upload APK build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: netflex-android-apk
+          path: |
+            public/downloads/Netflex.apk
+            public/downloads/Netflex-Android-APK.zip
+            public/downloads/SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          name: "Netflex Android ${{ github.event.inputs.release_tag || github.ref_name }}"
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          files: |
+            public/downloads/Netflex.apk
+            public/downloads/Netflex-Android-APK.zip
+            public/downloads/SHA256SUMS.txt

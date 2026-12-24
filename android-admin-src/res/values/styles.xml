@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AdminNetTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/adminnet_bg</item>
+        <item name="android:colorBackground">@color/adminnet_bg</item>
+        <item name="android:statusBarColor">@color/adminnet_bg</item>
+        <item name="android:navigationBarColor">@color/adminnet_bg</item>
+    </style>
+
+    <color name="adminnet_bg">#06070A</color>
+</resources>

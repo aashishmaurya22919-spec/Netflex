@@ -1,0 +1,56 @@
+{
+  "config": {
+    "mode": "online",
+    "maintenance": false,
+    "shutdown": false,
+    "title": "Scheduled Maintenance",
+    "message": "We are upgrading our streaming servers to deliver faster, smoother playback. Please check back shortly.",
+    "etaText": "Back online shortly",
+    "announcement": "",
+    "externalControlUrl": "",
+    "updatePopup": {
+      "enabled": true,
+      "version": "3.0.0",
+      "minVersion": "3.0.0",
+      "title": "Update Required",
+      "message": "A new version of Netflex (v3.0.0) is available. Please download the latest APK to continue using the app.",
+      "downloadUrl": "https://netflexappq.blogspot.com/?m=1",
+      "forceUpdate": true
+    },
+    "telegram": {
+      "enabled": true,
+      "channelUrl": "https://t.me/NetFlex_in",
+      "channelHandle": "@NetFlex_in",
+      "title": "Join Official Netflex Telegram",
+      "message": "Join our official Telegram channel @NetFlex_in for instant movie updates, server notices, and new APK releases."
+    },
+    "pushNotification": null,
+    "features": {
+      "liveTv": true,
+      "search": true,
+      "downloads": true,
+      "casting": true,
+      "dramachi": true
+    },
+    "tvPlaylists": [
+      {
+        "name": "India (Geo-Locked Channels)",
+        "url": "builtin://in-geo-locked"
+      },
+      {
+        "name": "India IPTV",
+        "url": "https://iptv-org.github.io/iptv/countries/in.m3u"
+      }
+    ],
+    "updatedAt": 1797866448258,
+    "updatedBy": "sukunadeveloper67@gmail.com"
+  },
+  "admins": [
+    {
+      "email": "sukunadeveloper67@gmail.com",
+      "role": "owner",
+      "addedAt": 1797866448258,
+      "addedBy": "system"
+    }
+  ]
+}

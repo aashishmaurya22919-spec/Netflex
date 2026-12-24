@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Netflex TV Receiver</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #050608;
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+    }
+    .stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #000;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+    }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 28px 36px;
+      pointer-events: none;
+      background: linear-gradient(180deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0) 24%, rgba(0,0,0,0) 68%, rgba(0,0,0,0.84) 100%);
+      transition: opacity 0.35s ease;
+    }
+    .overlay.hidden { opacity: 0; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 900;
+      font-size: 24px;
+      letter-spacing: -0.02em;
+    }
+    .brand span { color: #E50914; }
+    .badge {
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.18);
+      font-size: 13px;
+      font-weight: 600;
+      color: #e4e4e7;
+    }
+    .badge.ok { border-color: rgba(16,185,129,0.5); color: #6ee7b7; background: rgba(16,185,129,0.15); }
+    .badge.err { border-color: rgba(239,68,68,0.5); color: #fca5a5; background: rgba(239,68,68,0.18); }
+    .bottombar {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .meta-title {
+      font-size: 26px;
+      font-weight: 800;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.9);
+    }
+    .meta-sub {
+      font-size: 14px;
+      color: #d4d4d8;
+    }
+    .bar-track {
+      width: 100%;
+      height: 6px;
+      background: rgba(255,255,255,0.22);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: #E50914;
+      border-radius: 999px;
+      transition: width 0.25s linear;
+    }
+    .time-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+      color: #e4e4e7;
+      font-variant-numeric: tabular-nums;
+    }
+    .center-card {
+      position: absolute;
+      max-width: 520px;
+      padding: 32px;
+      border-radius: 24px;
+      background: rgba(18, 20, 28, 0.94);
+      border: 1px solid rgba(255,255,255,0.14);
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.7);
+      z-index: 20;
+    }
+    .center-card h2 { font-size: 24px; margin-bottom: 10px; }
+    .center-card p { font-size: 15px; color: #a1a1aa; line-height: 1.5; }
+    .start-btn {
+      margin-top: 20px;
+      padding: 12px 28px;
+      border-radius: 12px;
+      border: none;
+      background: #E50914;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .hud {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      padding: 12px 22px;
+      border-radius: 14px;
+      background: rgba(0,0,0,0.78);
+      border: 1px solid rgba(255,255,255,0.16);
+      font-size: 18px;
+      font-weight: 700;
+      z-index: 15;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage" id="stage">
+    <video id="tvVideo" playsinline autoplay crossorigin="anonymous"></video>
+
+    <div class="overlay" id="overlay">
+      <div class="topbar">
+        <div class="brand">Net<span>flex</span> TV</div>
+        <div class="badge" id="statusBadge">Connecting to phone...</div>
+      </div>
+
+      <div class="bottombar">
+        <div class="meta-title" id="mediaTitle">Ready to Cast</div>
+        <div class="meta-sub" id="mediaSubtitle">Control playback, seek, volume, and subtitles from your phone</div>
+        <div class="bar-track"><div class="bar-fill" id="progressFill"></div></div>
+        <div class="time-row">
+          <span id="curTime">0:00</span>
+          <span id="durTime">--:--</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud" id="hud"></div>
+
+    <div class="center-card" id="gateCard">
+      <h2 id="gateTitle">Netflex TV Receiver Connected</h2>
+      <p id="gateMessage">Waiting for media stream or click Play if your TV browser requires audio permission.</p>
+      <button class="start-btn" id="unmuteBtn" style="display:none;">Enable TV Sound &amp; Play</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var token = params.get('token') || '';
+      var video = document.getElementById('tvVideo');
+      var overlay = document.getElementById('overlay');
+      var statusBadge = document.getElementById('statusBadge');
+      var mediaTitle = document.getElementById('mediaTitle');
+      var mediaSubtitle = document.getElementById('mediaSubtitle');
+      var progressFill = document.getElementById('progressFill');
+      var curTimeEl = document.getElementById('curTime');
+      var durTimeEl = document.getElementById('durTime');
+      var gateCard = document.getElementById('gateCard');
+      var gateTitle = document.getElementById('gateTitle');
+      var gateMessage = document.getElementById('gateMessage');
+      var unmuteBtn = document.getElementById('unmuteBtn');
+      var hud = document.getElementById('hud');
+
+      var hls = null;
+      var loadedSrc = '';
+      var loadedSubUrl = '';
+      var lastCommandSeq = 0;
+      var hideTimer = null;
+      var hudTimer = null;
+      var eventSource = null;
+
+      function detectTvName() {
+        var ua = navigator.userAgent || '';
+        if (/Tizen/i.test(ua)) return 'Samsung Smart TV Browser';
+        if (/Web0S|webOS/i.test(ua)) return 'LG webOS TV Browser';
+        if (/BRAVIA/i.test(ua)) return 'Sony BRAVIA TV Browser';
+        if (/Android TV|AFT/i.test(ua)) return 'Android TV / Fire TV Browser';
+        if (/CrKey/i.test(ua)) return 'Chromecast Receiver';
+        if (/SmartTV|SMART-TV|NetCast/i.test(ua)) return 'Smart TV Browser';
+        return 'TV Web Receiver';
+      }
+      var tvName = detectTvName();
+
+      function fmt(sec) {
+        if (!isFinite(sec) || sec < 0) return '0:00';
+        var s = Math.floor(sec);
+        var h = Math.floor(s / 3600);
+        var m = Math.floor((s % 3600) / 60);
+        var r = s % 60;
+        if (h > 0) return h + ':' + String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+        return m + ':' + String(r).padStart(2, '0');
+      }
+
+      function showHud(text) {
+        hud.textContent = text;
+        hud.style.display = 'block';
+        clearTimeout(hudTimer);
+        hudTimer = setTimeout(function () { hud.style.display = 'none'; }, 1600);
+      }
+
+      function revealOverlay() {
+        overlay.classList.remove('hidden');
+        clearTimeout(hideTimer);
+        if (!video.paused) {
+          hideTimer = setTimeout(function () { overlay.classList.add('hidden'); }, 4500);
+        }
+      }
+
+      function setBadge(text, cls) {
+        statusBadge.textContent = text;
+        statusBadge.className = 'badge' + (cls ? ' ' + cls : '');
+      }
+
+      if (!token) {
+        setBadge('Unauthorized (Missing Token)', 'err');
+        gateTitle.textContent = 'Invalid or Expired Cast Link';
+        gateMessage.textContent = 'Scan the latest QR code from the Netflex phone player to authorize this TV.';
+        return;
+      }
+
+      function authUrl(path) {
+        var sep = path.indexOf('?') >= 0 ? '&' : '?';
+        return path + sep + 'token=' + encodeURIComponent(token);
+      }
+
+      function loadScript(src, cb) {
+        var s = document.createElement('script');
+        s.src = src;
+        s.onload = function () { cb(true); };
+        s.onerror = function () { cb(false); };
+        document.head.appendChild(s);
+      }
+
+      function applySubtitle(subUrl, subtitles) {
+        var existing = video.querySelectorAll('track');
+        for (var i = 0; i < existing.length; i++) existing[i].remove();
+        loadedSubUrl = subUrl || '';
+        if (!subUrl) return;
+        var proxied = subUrl.indexOf('/api/') === 0
+          ? authUrl(subUrl)
+          : authUrl('/api/cast/subtitle?url=' + encodeURIComponent(subUrl));
+        var tr = document.createElement('track');
+        tr.kind = 'subtitles';
+        tr.label = 'Subtitles';
+        tr.srclang = 'en';
+        tr.src = proxied;
+        tr.default = true;
+        video.appendChild(tr);
+        setTimeout(function () {
+          if (video.textTracks && video.textTracks.length > 0) {
+            video.textTracks[0].mode = 'showing';
+          }
+        }, 150);
+      }
+
+      function attemptAutoPlay() {
+        var p = video.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(function () {
+            // Browser blocked unmuted autoplay: mute and retry, show optional sound button
+            video.muted = true;
+            video.play().then(function () {
+              unmuteBtn.style.display = 'inline-block';
+              gateCard.style.display = 'block';
+              gateTitle.textContent = mediaTitle.textContent || 'Playing on TV';
+              gateMessage.textContent = 'Video started muted by your TV browser. Click below to enable TV audio.';
+            }).catch(function () {
+              unmuteBtn.style.display = 'inline-block';
+              gateCard.style.display = 'block';
+              gateTitle.textContent = mediaTitle.textContent || 'Ready on TV';
+              gateMessage.textContent = 'Click Play below to start playback on your TV.';
+            });
+          });
+        }
+      }
+
+      unmuteBtn.addEventListener('click', function () {
+        video.muted = false;
+        gateCard.style.display = 'none';
+        unmuteBtn.style.display = 'none';
+        video.play().catch(function () {});
+      });
+
+      function loadMedia(state) {
+        var url = state.receiverStreamUrl || state.streamUrl || '';
+        if (!url) return;
+        var finalUrl = url.indexOf('/api/cast/proxy') >= 0 ? authUrl(url) : url;
+        mediaTitle.textContent = state.title || 'Netflex Stream';
+        mediaSubtitle.textContent = 'Connected: ' + tvName;
+        gateCard.style.display = 'none';
+        setBadge('Playing on ' + tvName, 'ok');
+
+        if (loadedSrc === finalUrl) {
+          if (typeof state.activeSubUrl === 'string' && state.activeSubUrl !== loadedSubUrl) {
+            applySubtitle(state.activeSubUrl, state.subtitles);
+          }
+          return;
+        }
+        loadedSrc = finalUrl;
+        if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
+
+        var isHls = (state.format === 'hls') || /\.m3u8(\?|$)/i.test(url) || url.indexOf('m3u8') >= 0;
+        var startPos = Number(state.positionSec || 0);
+
+        var startAtPosition = function () {
+          if (startPos > 2 && isFinite(video.duration || 0)) {
+            try { video.currentTime = startPos; } catch (e) {}
+          }
+        };
+
+        if (isHls) {
+          var initHls = function () {
+            if (window.Hls && window.Hls.isSupported()) {
+              hls = new window.Hls({ enableWorker: true, maxBufferLength: 30 });
+              hls.loadSource(finalUrl);
+              hls.attachMedia(video);
+              hls.on(window.Hls.Events.MANIFEST_PARSED, function () {
+                if (startPos > 2) video.currentTime = startPos;
+                attemptAutoPlay();
+              });
+              hls.on(window.Hls.Events.ERROR, function (_ev, data) {
+                if (data && data.fatal) {
+                  setBadge('Stream error on TV', 'err');
+                  reportState('TV failed to decode HLS stream');
+                }
+              });
+            } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+              video.src = finalUrl;
+              video.onloadedmetadata = startAtPosition;
+              attemptAutoPlay();
+            } else {
+              setBadge('Unsupported HLS format', 'err');
+              gateCard.style.display = 'block';
+              gateTitle.textContent = 'Unsupported Format on TV';
+              gateMessage.textContent = 'This TV browser cannot decode HLS video natively.';
+              reportState('TV browser does not support HLS');
+            }
+          };
+          if (window.Hls) initHls();
+          else loadScript('https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js', function (ok) {
+            if (ok) initHls();
+            else {
+              video.src = finalUrl;
+              attemptAutoPlay();
+            }
+          });
+        } else {
+          video.src = finalUrl;
+          video.onloadedmetadata = startAtPosition;
+          attemptAutoPlay();
+        }
+
+        applySubtitle(state.activeSubUrl || '', state.subtitles);
+        revealOverlay();
+      }
+
+      function handleCommand(cmd) {
+        if (!cmd || !cmd.action) return;
+        revealOverlay();
+        switch (cmd.action) {
+          case 'play':
+            video.play().catch(function () {});
+            showHud('Play');
+            break;
+          case 'pause':
+            video.pause();
+            showHud('Paused');
+            break;
+          case 'seek':
+            if (isFinite(Number(cmd.positionSec))) {
+              video.currentTime = Math.max(0, Number(cmd.positionSec));
+              showHud('Seek ' + fmt(video.currentTime));
+            }
+            break;
+          case 'seekBy':
+            if (isFinite(Number(cmd.deltaSec))) {
+              video.currentTime = Math.max(0, (video.currentTime || 0) + Number(cmd.deltaSec));
+              showHud((cmd.deltaSec > 0 ? '+' : '') + cmd.deltaSec + 's');
+            }
+            break;
+          case 'setVolume':
+            if (isFinite(Number(cmd.volume))) {
+              var v = Math.max(0, Math.min(1, Number(cmd.volume)));
+              video.volume = v;
+              video.muted = v <= 0.01;
+              unmuteBtn.style.display = 'none';
+              gateCard.style.display = 'none';
+              showHud('Volume ' + Math.round(v * 100) + '%');
+            }
+            break;
+          case 'mute':
+            video.muted = Boolean(cmd.muted);
+            showHud(video.muted ? 'Muted' : 'Unmuted');
+            break;
+          case 'setSubtitle':
+            applySubtitle(cmd.subtitleUrl || '');
+            showHud(cmd.subtitleUrl ? 'Subtitles On' : 'Subtitles Off');
+            break;
+          case 'stop':
+            video.pause();
+            video.removeAttribute('src');
+            video.load();
+            loadedSrc = '';
+            setBadge('Session Stopped', '');
+            gateCard.style.display = 'block';
+            gateTitle.textContent = 'Casting Stopped';
+            gateMessage.textContent = 'Disconnected by phone controller.';
+            break;
+        }
+        reportState();
+      }
+
+      function applyServerState(state) {
+        if (!state) return;
+        if (!state.connected && state.mode === 'none') {
+          gateCard.style.display = 'block';
+          gateTitle.textContent = 'Session Ended';
+          gateMessage.textContent = 'Start casting from Netflex on your phone to play here.';
+          return;
+        }
+        if (state.streamUrl || state.receiverStreamUrl) {
+          loadMedia(state);
+        }
+        if (state.lastCommand && state.lastCommand.seq > lastCommandSeq) {
+          lastCommandSeq = state.lastCommand.seq;
+          handleCommand(state.lastCommand);
+        }
+      }
+
+      function reportState(errText) {
+        fetch(authUrl('/api/cast/report'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            deviceName: tvName,
+            positionSec: Number.isFinite(video.currentTime) ? video.currentTime : 0,
+            durationSec: Number.isFinite(video.duration) ? video.duration : 0,
+            isPlaying: !video.paused && !video.ended,
+            isBuffering: video.readyState < 3 && !video.paused,
+            volume: video.volume,
+            muted: video.muted,
+            activeSubUrl: loadedSubUrl,
+            error: errText || null,
+          }),
+        }).catch(function () {});
+      }
+
+      video.addEventListener('timeupdate', function () {
+        var d = isFinite(video.duration) ? video.duration : 0;
+        var c = isFinite(video.currentTime) ? video.currentTime : 0;
+        curTimeEl.textContent = fmt(c);
+        durTimeEl.textContent = d > 0 ? fmt(d) : 'LIVE';
+        progressFill.style.width = d > 0 ? Math.min(100, (c / d) * 100) + '%' : '0%';
+      });
+      video.addEventListener('play', function () { revealOverlay(); reportState(); });
+      video.addEventListener('pause', function () { revealOverlay(); reportState(); });
+      video.addEventListener('seeked', function () { reportState(); });
+      video.addEventListener('volumechange', function () { reportState(); });
+      video.addEventListener('error', function () {
+        setBadge('Playback Error', 'err');
+        reportState('Video format unsupported or unreachable by this TV');
+      });
+
+      function connectEvents() {
+        if (eventSource) { try { eventSource.close(); } catch (e) {} }
+        if (window.EventSource) {
+          eventSource = new EventSource(authUrl('/api/cast/events'));
+          eventSource.onopen = function () {
+            setBadge('Connected: ' + tvName, 'ok');
+          };
+          eventSource.addEventListener('state', function (e) {
+            try { applyServerState(JSON.parse(e.data)); } catch (err) {}
+          });
+          eventSource.addEventListener('command', function (e) {
+            try { handleCommand(JSON.parse(e.data)); } catch (err) {}
+          });
+          eventSource.onerror = function () {
+            setBadge('Reconnecting...', 'err');
+          };
+        }
+      }
+
+      // Initial handshake + SSE + heartbeat fallback
+      fetch(authUrl('/api/cast/state'))
+        .then(function (r) {
+          if (r.status === 401) throw new Error('Unauthorized token');
+          return r.json();
+        })
+        .then(function (s) {
+          setBadge('Connected: ' + tvName, 'ok');
+          applyServerState(s);
+          reportState();
+          connectEvents();
+        })
+        .catch(function (e) {
+          setBadge('Connection Rejected', 'err');
+          gateCard.style.display = 'block';
+          gateTitle.textContent = 'Cast Authorization Failed';
+          gateMessage.textContent = e.message || 'Please scan the latest QR code on your phone.';
+        });
+
+      setInterval(function () {
+        reportState();
+      }, 1500);
+      setInterval(function () {
+        fetch(authUrl('/api/cast/state'))
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (s) { if (s) applyServerState(s); })
+          .catch(function () {});
+      }, 4000);
+    })();
+  </script>
+</body>
+</html>

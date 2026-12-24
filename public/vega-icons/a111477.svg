@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="g_a111477" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#14B8A6"/>
+      <stop offset="100%" stop-color="#042F2E"/>
+    </linearGradient>
+  </defs>
+  <rect width="100" height="100" rx="22" fill="url(#g_a111477)"/>
+  <rect x="3" y="3" width="94" height="94" rx="19" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="2"/>
+  <polygon points="52,20 40,35 49,35 46,47 60,31 51,31" fill="#5EEAD4"/>
+  <text x="50" y="68" text-anchor="middle" fill="#FFFFFF" font-family="system-ui,-apple-system,sans-serif" font-weight="900" font-size="16" letter-spacing="0.4">111</text>
+  <text x="50" y="83" text-anchor="middle" fill="#5EEAD4" font-family="system-ui,-apple-system,sans-serif" font-weight="700" font-size="10.5" letter-spacing="1.4">477</text>
+</svg>

@@ -1,0 +1,8 @@
+{
+  "name": "Remix MovieBox",
+  "description": "Stream movies, TV series, anime, Asian dramas, and live TV powered by MovieBox, Dramachi, Stremio addons, and M3U IPTV.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
